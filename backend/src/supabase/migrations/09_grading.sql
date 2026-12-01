@@ -238,12 +238,21 @@ begin
   select jsonb_build_object(
     'question_id', q.id,
     'position', q.position,
+    'grading_mode', q.grading_mode,
     'question', q.content,
     'reference_answer', q.reference_answer,
     'max_score', q.max_score,
     'grading_guide', (select g.guide_text from public.assignment_grading_guides g where g.assignment_id = q.assignment_id),
     'criteria', coalesce((
-      select jsonb_agg(jsonb_build_object('id', rc.id, 'text', rc.criterion_text, 'max_points', rc.max_points) order by rc.position)
+      select jsonb_agg(
+        jsonb_build_object(
+          'id', rc.id,
+          'text', rc.criterion_text,
+          'max_points', rc.max_points,
+          'scoring_method', rc.scoring_method
+        )
+        order by rc.position
+      )
       from public.rubric_criteria rc where rc.question_id = q.id
     ), '[]'::jsonb)
   ) into v_result
@@ -277,7 +286,8 @@ create or replace function public.save_ai_evaluation(
   p_feedback_summary text,
   p_criteria jsonb,
   p_is_transcript_edited boolean default false,
-  p_needs_teacher_review boolean default true
+  p_needs_teacher_review boolean default true,
+  p_analysis_details jsonb default null
 )
 returns jsonb
 language plpgsql
@@ -327,21 +337,30 @@ begin
     raise exception 'Invalid AI evaluation data';
   end if;
 
-  insert into public.transcriptions (
-    submission_id, transcript_text, engine_name, language_code,
-    is_edited, edited_by
-  ) values (
-    p_submission_id, btrim(p_transcript_text), btrim(p_engine_name),
-    nullif(btrim(p_language_code), ''), coalesce(p_is_transcript_edited, false),
-    case when coalesce(p_is_transcript_edited, false) then p_student_id else null end
-  ) returning id into v_transcription_id;
+  select t.id into v_transcription_id
+  from public.transcriptions t
+  where t.submission_id = p_submission_id
+    and btrim(t.transcript_text) = btrim(p_transcript_text)
+  order by t.created_at desc
+  limit 1;
+
+  if v_transcription_id is null then
+    insert into public.transcriptions (
+      submission_id, transcript_text, engine_name, language_code,
+      is_edited, edited_by
+    ) values (
+      p_submission_id, btrim(p_transcript_text), btrim(p_engine_name),
+      nullif(btrim(p_language_code), ''), coalesce(p_is_transcript_edited, false),
+      case when coalesce(p_is_transcript_edited, false) then p_student_id else null end
+    ) returning id into v_transcription_id;
+  end if;
 
   insert into public.evaluations (
     submission_id, transcription_id, model_name, suggested_score, feedback_summary,
-    needs_teacher_review
+    needs_teacher_review, analysis_details
   ) values (
     p_submission_id, v_transcription_id, btrim(p_model_name), p_suggested_score,
-    nullif(btrim(p_feedback_summary), ''), coalesce(p_needs_teacher_review, true)
+    nullif(btrim(p_feedback_summary), ''), coalesce(p_needs_teacher_review, true), p_analysis_details
   ) returning id into v_evaluation_id;
 
   for v_item in select value from jsonb_array_elements(p_criteria)
@@ -390,8 +409,8 @@ begin
 end
 $$;
 
-revoke all on function public.save_ai_evaluation(uuid, uuid, text, text, text, text, numeric, text, jsonb, boolean, boolean) from public, anon, authenticated;
-grant execute on function public.save_ai_evaluation(uuid, uuid, text, text, text, text, numeric, text, jsonb, boolean, boolean) to service_role;
+revoke all on function public.save_ai_evaluation(uuid, uuid, text, text, text, text, numeric, text, jsonb, boolean, boolean, jsonb) from public, anon, authenticated;
+grant execute on function public.save_ai_evaluation(uuid, uuid, text, text, text, text, numeric, text, jsonb, boolean, boolean, jsonb) to service_role;
 
 create or replace function public.attach_latest_evaluation_to_grade_review()
 returns trigger
@@ -536,7 +555,9 @@ create or replace function public.worker_save_transcription(
   p_submission_id uuid,
   p_transcript_text text,
   p_engine_name text,
-  p_language_code text
+  p_language_code text,
+  p_segments jsonb default null,
+  p_confidence_score numeric default null
 )
 returns uuid
 language plpgsql
@@ -559,8 +580,17 @@ begin
     raise exception 'Invalid transcript data';
   end if;
 
-  insert into public.transcriptions (submission_id, transcript_text, engine_name, language_code, is_edited, edited_by)
-  values (p_submission_id, btrim(p_transcript_text), btrim(p_engine_name), nullif(btrim(p_language_code), ''), false, null)
+  insert into public.transcriptions (submission_id, transcript_text, engine_name, language_code, segments, confidence_score, is_edited, edited_by)
+  values (
+    p_submission_id,
+    btrim(p_transcript_text),
+    btrim(p_engine_name),
+    nullif(btrim(p_language_code), ''),
+    p_segments,
+    case when p_confidence_score is not null and p_confidence_score between 0 and 1 then p_confidence_score else null end,
+    false,
+    null
+  )
   returning id into v_transcription_id;
 
   -- Trả về trạng thái "chờ chấm"; nếu job có yêu cầu chấm, worker sẽ claim lại.
@@ -569,8 +599,8 @@ begin
 end
 $$;
 
-revoke all on function public.worker_save_transcription(uuid, text, text, text) from public, anon, authenticated;
-grant execute on function public.worker_save_transcription(uuid, text, text, text) to service_role;
+revoke all on function public.worker_save_transcription(uuid, text, text, text, jsonb, numeric) from public, anon, authenticated;
+grant execute on function public.worker_save_transcription(uuid, text, text, text, jsonb, numeric) to service_role;
 
 create or replace function public.worker_fail_answer(p_submission_id uuid, p_error_message text)
 returns boolean

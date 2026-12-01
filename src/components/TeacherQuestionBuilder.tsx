@@ -15,13 +15,23 @@ interface ClassOption {
   status: 'pending' | 'active' | 'rejected';
 }
 
+type QuestionGradingMode = 'qa' | 'reading';
+type CriterionScoringMethod = 'semantic' | 'wer_accuracy' | 'completion_rate' | 'azure_accuracy' | 'azure_fluency' | 'manual';
+
+interface CriterionDraft {
+  criterionText: string;
+  maxPoints: number;
+  scoringMethod: CriterionScoringMethod;
+}
+
 interface QuestionDraft {
   id: number;
   content: string;
   referenceAnswer: string;
+  gradingMode: QuestionGradingMode;
   timeLimitSeconds: number;
   maxScore: number;
-  rubricText: string;
+  criteria: CriterionDraft[];
   expanded: boolean;
 }
 
@@ -32,20 +42,31 @@ interface AssignmentPayload {
   questions: Array<{
     content: string;
     reference_answer: string;
+    grading_mode: QuestionGradingMode;
     position: number;
     max_score: number;
     time_limit_seconds: number;
-    rubric: Array<{ criterion_text: string; max_points: number; position: number }>;
+    rubric: Array<{ criterion_text: string; max_points: number; position: number; scoring_method: CriterionScoringMethod }>;
   }>;
 }
+
+const SCORING_METHOD_OPTIONS: Array<{ value: CriterionScoringMethod; label: string }> = [
+  { value: 'semantic', label: 'So khớp ngữ nghĩa (QA)' },
+  { value: 'wer_accuracy', label: 'Độ chính xác nội dung (WER)' },
+  { value: 'completion_rate', label: 'Mức hoàn thành bài đọc' },
+  { value: 'azure_accuracy', label: 'Phát âm chuẩn (Azure Accuracy)' },
+  { value: 'azure_fluency', label: 'Độ trôi chảy (Azure Fluency)' },
+  { value: 'manual', label: 'Giảng viên chấm tay' },
+];
 
 const initialQuestion = (): QuestionDraft => ({
   id: 1,
   content: '',
   referenceAnswer: '',
+  gradingMode: 'qa',
   timeLimitSeconds: 120,
   maxScore: 10,
-  rubricText: '',
+  criteria: [],
   expanded: true,
 });
 
@@ -109,9 +130,14 @@ export default function TeacherQuestionBuilder() {
               questions: Array<{
                 content: string;
                 reference_answer?: string;
+                grading_mode?: QuestionGradingMode;
                 max_score: number;
                 time_limit_seconds: number;
-                rubric?: Array<{ criterion_text: string }>;
+                rubric?: Array<{
+                  criterion_text: string;
+                  max_points: number;
+                  scoring_method?: CriterionScoringMethod;
+                }>;
               }>;
             };
           }>(`/api/assignments/${requestedAssignmentId}`);
@@ -128,9 +154,14 @@ export default function TeacherQuestionBuilder() {
             id: index + 1,
             content: question.content,
             referenceAnswer: question.reference_answer ?? '',
+            gradingMode: question.grading_mode ?? 'qa',
             timeLimitSeconds: question.time_limit_seconds,
             maxScore: question.max_score,
-            rubricText: question.rubric?.map((criterion) => criterion.criterion_text).join('\n') ?? '',
+            criteria: (question.rubric ?? []).map((criterion) => ({
+              criterionText: criterion.criterion_text,
+              maxPoints: Number(criterion.max_points),
+              scoringMethod: criterion.scoring_method ?? 'semantic',
+            })),
             expanded: index === 0,
           })));
           return;
@@ -192,9 +223,22 @@ export default function TeacherQuestionBuilder() {
       setErrorMessage('Hãy nhập nội dung cho tất cả câu hỏi.');
       return null;
     }
-    if (questions.some((question) => question.rubricText.trim().length > 500)) {
-      setErrorMessage('Mỗi phần tiêu chí chấm tối đa 500 ký tự.');
-      return null;
+    for (let i = 0; i < questions.length; i += 1) {
+      const q = questions[i];
+      const activeCriteria = q.criteria.filter((c) => c.criterionText.trim().length > 0);
+      if (activeCriteria.some((c) => c.criterionText.trim().length > 500)) {
+        setErrorMessage(`Câu ${i + 1}: Mỗi tiêu chí chấm tối đa 500 ký tự.`);
+        return null;
+      }
+      if (activeCriteria.some((c) => !Number.isFinite(c.maxPoints) || c.maxPoints <= 0)) {
+        setErrorMessage(`Câu ${i + 1}: Điểm mỗi tiêu chí phải lớn hơn 0.`);
+        return null;
+      }
+      const rubricSum = activeCriteria.reduce((sum, c) => sum + Number(c.maxPoints), 0);
+      if (rubricSum > Number(q.maxScore) + 0.01) {
+        setErrorMessage(`Câu ${i + 1}: Tổng điểm tiêu chí (${rubricSum.toFixed(2)}) vượt điểm tối đa (${q.maxScore}).`);
+        return null;
+      }
     }
     if (questions.some((question) => !Number.isFinite(question.maxScore) || question.maxScore <= 0)) {
       setErrorMessage('Điểm tối đa của mỗi câu phải lớn hơn 0.');
@@ -220,12 +264,18 @@ export default function TeacherQuestionBuilder() {
       questions: questions.map((question, index) => ({
         content: question.content.trim(),
         reference_answer: question.referenceAnswer.trim(),
+        grading_mode: question.gradingMode,
         position: index + 1,
         max_score: Number(question.maxScore),
         time_limit_seconds: question.timeLimitSeconds,
-        rubric: question.rubricText.trim()
-          ? [{ criterion_text: question.rubricText.trim(), max_points: Number(question.maxScore), position: 1 }]
-          : [],
+        rubric: question.criteria
+          .filter((criterion) => criterion.criterionText.trim().length > 0)
+          .map((criterion, cIndex) => ({
+            criterion_text: criterion.criterionText.trim(),
+            max_points: Number(criterion.maxPoints),
+            position: cIndex + 1,
+            scoring_method: criterion.scoringMethod,
+          })),
       })),
     };
   }
@@ -436,7 +486,35 @@ export default function TeacherQuestionBuilder() {
                             className="w-full rounded-xl border border-gray-200 p-3 text-xs leading-relaxed focus:border-black focus:outline-none disabled:bg-gray-100"
                           />
                         </div>
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-4 sm:grid-cols-3">
+                          <div className="space-y-1.5">
+                            <label htmlFor={`question-mode-${question.id}`} className="block text-xs font-semibold text-gray-700">Chế độ chấm AI</label>
+                            <select
+                              id={`question-mode-${question.id}`}
+                              value={question.gradingMode}
+                              onChange={(event) => {
+                                const mode = event.target.value as QuestionGradingMode;
+                                updateQuestion(question.id, {
+                                  gradingMode: mode,
+                                  criteria: question.criteria.length > 0
+                                    ? question.criteria.map((item) => ({
+                                        ...item,
+                                        scoringMethod: mode === 'reading' && item.scoringMethod === 'semantic'
+                                          ? 'wer_accuracy'
+                                          : mode === 'qa' && item.scoringMethod !== 'manual'
+                                            ? 'semantic'
+                                            : item.scoringMethod,
+                                      }))
+                                    : question.criteria,
+                                });
+                              }}
+                              disabled={published}
+                              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-xs focus:border-black focus:outline-none disabled:bg-gray-100"
+                            >
+                              <option value="qa">Vấn đáp (so khớp ngữ nghĩa)</option>
+                              <option value="reading">Đọc thành tiếng (WER &amp; phát âm)</option>
+                            </select>
+                          </div>
                           <div className="space-y-1.5">
                             <label htmlFor={`question-points-${question.id}`} className="block text-xs font-semibold text-gray-700">Điểm tối đa</label>
                             <input
@@ -467,7 +545,11 @@ export default function TeacherQuestionBuilder() {
                           </div>
                         </div>
                         <div className="space-y-1.5">
-                          <label htmlFor={`question-answer-${question.id}`} className="block text-xs font-semibold text-gray-700">Đáp án tham khảo (không bắt buộc, chỉ giảng viên xem)</label>
+                          <label htmlFor={`question-answer-${question.id}`} className="block text-xs font-semibold text-gray-700">
+                            {question.gradingMode === 'reading'
+                              ? 'Văn bản đọc chuẩn / Transcript mẫu (dùng đối chiếu WER)'
+                              : 'Đáp án tham khảo (không bắt buộc, chỉ giảng viên xem)'}
+                          </label>
                           <textarea
                             id={`question-answer-${question.id}`}
                             value={question.referenceAnswer}
@@ -478,17 +560,117 @@ export default function TeacherQuestionBuilder() {
                             className="w-full rounded-xl border border-gray-200 p-3 text-xs leading-relaxed focus:border-black focus:outline-none disabled:bg-gray-100"
                           />
                         </div>
-                        <div className="space-y-1.5">
-                          <label htmlFor={`question-rubric-${question.id}`} className="block text-xs font-semibold text-gray-700">Tiêu chí chấm (không bắt buộc, tối đa 500 ký tự)</label>
-                          <textarea
-                            id={`question-rubric-${question.id}`}
-                            value={question.rubricText}
-                            maxLength={500}
-                            rows={3}
-                            onChange={(event) => updateQuestion(question.id, { rubricText: event.target.value })}
-                            disabled={published}
-                            className="w-full rounded-xl border border-gray-200 p-3 text-xs leading-relaxed focus:border-black focus:outline-none disabled:bg-gray-100"
-                          />
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-gray-700">
+                              Tiêu chí chấm (Rubric động — tổng tối đa {question.maxScore} điểm)
+                            </span>
+                            <div className="flex flex-wrap gap-2">
+                              {question.gradingMode === 'reading' && !published && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const max = Number(question.maxScore) || 10;
+                                    updateQuestion(question.id, {
+                                      criteria: [
+                                        { criterionText: 'Độ chính xác nội dung (WER)', maxPoints: Number((max * 0.3).toFixed(2)), scoringMethod: 'wer_accuracy' },
+                                        { criterionText: 'Phát âm chuẩn (Azure Accuracy)', maxPoints: Number((max * 0.4).toFixed(2)), scoringMethod: 'azure_accuracy' },
+                                        { criterionText: 'Độ trôi chảy (Azure Fluency)', maxPoints: Number((max * 0.2).toFixed(2)), scoringMethod: 'azure_fluency' },
+                                        { criterionText: 'Hoàn thành bài đọc', maxPoints: Number((max * 0.1).toFixed(2)), scoringMethod: 'completion_rate' },
+                                      ],
+                                    });
+                                  }}
+                                  className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                                >
+                                  Mẫu đọc 30/40/20/10
+                                </button>
+                              )}
+                              {!published && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const used = question.criteria.reduce((s, c) => s + (Number(c.maxPoints) || 0), 0);
+                                    const left = Math.max(0.5, Number((question.maxScore - used).toFixed(2)));
+                                    updateQuestion(question.id, {
+                                      criteria: [
+                                        ...question.criteria,
+                                        {
+                                          criterionText: '',
+                                          maxPoints: Math.min(question.maxScore, left),
+                                          scoringMethod: question.gradingMode === 'reading' ? 'wer_accuracy' : 'semantic',
+                                        },
+                                      ],
+                                    });
+                                  }}
+                                  className="rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-gray-700 hover:bg-gray-50"
+                                >
+                                  + Thêm tiêu chí
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          {question.criteria.length === 0 ? (
+                            <p className="rounded-xl border border-dashed border-gray-200 bg-gray-50 px-3 py-2 text-[11px] text-gray-500">
+                              Chưa có tiêu chí riêng (hệ thống sẽ chấm tổng thể theo đáp án chuẩn). Bấm “+ Thêm tiêu chí” nếu muốn chia trọng số rubric.
+                            </p>
+                          ) : (
+                            <div className="space-y-2">
+                              {question.criteria.map((criterion, cIdx) => (
+                                <div key={cIdx} className="grid gap-2 rounded-xl border border-gray-200 bg-gray-50/70 p-2.5 sm:grid-cols-12 sm:items-center">
+                                  <input
+                                    type="text"
+                                    value={criterion.criterionText}
+                                    maxLength={500}
+                                    disabled={published}
+                                    placeholder={`Tên tiêu chí ${cIdx + 1}...`}
+                                    onChange={(event) => {
+                                      const next = [...question.criteria];
+                                      next[cIdx] = { ...criterion, criterionText: event.target.value };
+                                      updateQuestion(question.id, { criteria: next });
+                                    }}
+                                    className="sm:col-span-5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs focus:border-black focus:outline-none disabled:bg-gray-100"
+                                  />
+                                  <select
+                                    value={criterion.scoringMethod}
+                                    disabled={published}
+                                    onChange={(event) => {
+                                      const next = [...question.criteria];
+                                      next[cIdx] = { ...criterion, scoringMethod: event.target.value as CriterionScoringMethod };
+                                      updateQuestion(question.id, { criteria: next });
+                                    }}
+                                    className="sm:col-span-4 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs focus:border-black focus:outline-none disabled:bg-gray-100"
+                                  >
+                                    {SCORING_METHOD_OPTIONS.map((opt) => (
+                                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                    ))}
+                                  </select>
+                                  <input
+                                    type="number"
+                                    min="0.1"
+                                    max={question.maxScore}
+                                    step="0.1"
+                                    disabled={published}
+                                    value={criterion.maxPoints}
+                                    onChange={(event) => {
+                                      const next = [...question.criteria];
+                                      next[cIdx] = { ...criterion, maxPoints: Number(event.target.value) };
+                                      updateQuestion(question.id, { criteria: next });
+                                    }}
+                                    className="sm:col-span-2 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs focus:border-black focus:outline-none disabled:bg-gray-100"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={published}
+                                    onClick={() => updateQuestion(question.id, { criteria: question.criteria.filter((_, i) => i !== cIdx) })}
+                                    className="sm:col-span-1 rounded-lg px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40"
+                                    title="Xóa tiêu chí"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </div>
                     )}
@@ -519,9 +701,9 @@ export default function TeacherQuestionBuilder() {
                 </div>
                 {!pointsValid && <p className="mt-3 text-[11px] leading-relaxed text-gray-500">Điều chỉnh điểm các câu để tổng đạt 10 điểm trước khi lưu.</p>}
               </section>
-              <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900">
-                <h2 className="font-semibold">Phần chưa bật</h2>
-                <p className="mt-1">Sinh viên xem được đề sau khi công bố. Nộp bài ghi âm, camera và chấm điểm AI hiện chưa hoạt động.</p>
+              <section className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4 text-xs leading-relaxed text-indigo-900">
+                <h2 className="font-semibold">Chế độ chấm AI</h2>
+                <p className="mt-1">Sinh viên ghi âm nộp bài trực tiếp sau khi công bố. Bạn có thể chọn chấm Vấn đáp (ngữ nghĩa) hoặc Đọc thành tiếng (WER &amp; phát âm) cho từng câu.</p>
               </section>
             </aside>
           </div>

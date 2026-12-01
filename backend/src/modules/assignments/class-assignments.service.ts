@@ -12,12 +12,17 @@ const rubricSchema = z
     criterion_text: z.string().trim().min(1).max(500),
     max_points: z.number().positive().max(999.99),
     position: z.number().int().positive().optional(),
+    scoring_method: z
+      .enum(['semantic', 'wer_accuracy', 'completion_rate', 'azure_accuracy', 'azure_fluency', 'manual'])
+      .optional()
+      .default('semantic'),
   })
   .strict();
 const questionSchema = z
   .object({
     content: z.string().trim().min(1).max(10000),
     reference_answer: z.string().trim().max(10000).optional().default(''),
+    grading_mode: z.enum(['qa', 'reading']).optional().default('qa'),
     position: z.number().int().positive().optional(),
     max_score: z.number().positive().max(999.99).optional().default(10),
     time_limit_seconds: z.number().int().positive().max(7200).optional().default(120),

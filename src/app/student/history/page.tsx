@@ -1,12 +1,10 @@
-import DeferredFeatureNotice from '@/components/DeferredFeatureNotice';
+import StudentHistoryReal from '@/components/StudentHistoryReal';
+
+export const metadata = {
+  title: 'Lịch sử Bài nộp & Kết quả - AIOralCheck',
+  description: 'Xem lại bản ghi âm, transcript và điểm đánh giá.',
+};
 
 export default function StudentHistoryPage() {
-  return (
-    <DeferredFeatureNotice
-      title="Lịch sử bài nộp"
-      description="Lịch sử transcript, bản ghi âm và điểm AI chưa được tích hợp. Kết quả sẽ xuất hiện khi luồng nộp bài và công bố điểm hoàn tất."
-      backHref="/student/classes"
-      backLabel="Quay lại lớp học"
-    />
-  );
+  return <StudentHistoryReal />;
 }

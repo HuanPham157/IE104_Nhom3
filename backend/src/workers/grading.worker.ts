@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { env } from '../config/env';
 import { SupabaseService } from '../common/supabase/supabase.service';
 import { AiServiceError } from '../integrations/ai-service.client';
-import { AsrService } from '../integrations/asr.service';
+import { AsrService, type AsrSegment } from '../integrations/asr.service';
 import { GraderService, type GradingContext } from '../integrations/grader.service';
 import { ANSWER_PROCESSING_QUEUE, type AnswerJob } from '../queue/jobs';
 import { QueueService } from '../queue/queue.service';
@@ -11,7 +11,31 @@ import { QueueService } from '../queue/queue.service';
 const AUDIO_BUCKET = 'oral-answers';
 
 type AnswerRow = { id: string; question_id: string; audio_storage_path: string; status: string };
-type TranscriptRow = { transcript_text: string; is_edited: boolean };
+type TranscriptRow = {
+  transcript_text: string;
+  is_edited: boolean;
+  confidence_score: number | null;
+  edit_ratio: number;
+  segments?: AsrSegment[];
+};
+
+function computeWordEditRatio(original: string, edited: string): number {
+  const a = original.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const b = edited.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (a.length === 0) return b.length > 0 ? 1 : 0;
+  const rows = a.length + 1;
+  const cols = b.length + 1;
+  const dp = Array.from({ length: rows }, () => new Array<number>(cols).fill(0));
+  for (let i = 0; i < rows; i += 1) dp[i][0] = i;
+  for (let j = 0; j < cols; j += 1) dp[0][j] = j;
+  for (let i = 1; i < rows; i += 1) {
+    for (let j = 1; j < cols; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+  return Math.min(1, Math.round((dp[a.length][b.length] / a.length) * 10000) / 10000);
+}
 
 /** Thông điệp an toàn để lưu vào submissions.error_message (người dùng sẽ đọc). */
 const userMessage = (error: unknown) =>
@@ -79,7 +103,7 @@ export class GradingWorker implements OnApplicationBootstrap {
     const studentId = await this.claim(db, answer.id);
     if (!studentId) return;
     try {
-      await this.runGrading(db, studentId, answer.id, transcript);
+      await this.runGrading(db, studentId, answer, transcript);
       this.logger.log(`Chấm xong ${answer.id} (${job.requestedBy}) trong ${Date.now() - started} ms`);
     } catch (error) {
       await this.fail(db, answer.id, error, 'chấm điểm');
@@ -89,12 +113,31 @@ export class GradingWorker implements OnApplicationBootstrap {
   private async latestTranscript(db: SupabaseClient, submissionId: string): Promise<TranscriptRow | null> {
     const { data } = await db
       .from('transcriptions')
-      .select('transcript_text,is_edited')
+      .select('transcript_text,is_edited,confidence_score,segments,engine_name')
       .eq('submission_id', submissionId)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle<TranscriptRow>();
-    return data?.transcript_text?.trim() ? data : null;
+      .order('created_at', { ascending: true });
+    if (!data?.length) return null;
+    const latest = data[data.length - 1];
+    if (!latest?.transcript_text?.trim()) return null;
+
+    const whisperOriginal = data.find((item) => String(item.engine_name ?? '').startsWith('faster-whisper')) ?? data[0];
+    const confidence = typeof whisperOriginal?.confidence_score === 'number'
+      ? Number(whisperOriginal.confidence_score)
+      : null;
+    const segments = Array.isArray(whisperOriginal?.segments)
+      ? (whisperOriginal.segments as AsrSegment[])
+      : undefined;
+    const editRatio = latest.is_edited && whisperOriginal?.transcript_text
+      ? computeWordEditRatio(String(whisperOriginal.transcript_text), String(latest.transcript_text))
+      : 0;
+
+    return {
+      transcript_text: String(latest.transcript_text),
+      is_edited: Boolean(latest.is_edited),
+      confidence_score: confidence,
+      edit_ratio: editRatio,
+      segments,
+    };
   }
 
   /** Giành quyền xử lý (status → processing). Trả student_id, hoặc null nếu job khác đang xử lý câu này. */
@@ -123,22 +166,62 @@ export class GradingWorker implements OnApplicationBootstrap {
       p_transcript_text: result.transcript,
       p_engine_name: result.engine,
       p_language_code: 'vi',
+      p_segments: result.segments ?? null,
+      p_confidence_score: result.confidence ?? null,
     });
     if (error) {
       this.logger.error(`Không lưu được transcript ${answer.id} (code ${error.code ?? 'unknown'})`);
       throw new AiServiceError('Không thể lưu transcript');
     }
-    return { transcript_text: result.transcript, is_edited: false };
+    return {
+      transcript_text: result.transcript,
+      is_edited: false,
+      confidence_score: result.confidence ?? null,
+      edit_ratio: 0,
+      segments: result.segments,
+    };
   }
 
-  private async runGrading(db: SupabaseClient, studentId: string, submissionId: string, transcript: TranscriptRow) {
+  private async runGrading(db: SupabaseClient, studentId: string, answer: AnswerRow, transcript: TranscriptRow) {
+    const submissionId = answer.id;
     const { data: context, error: contextError } = await db.rpc('get_submission_grading_context', {
       p_student_id: studentId,
       p_submission_id: submissionId,
     });
     if (contextError || !context) throw new AiServiceError('Không thể tải rubric để chấm bài');
 
-    const result = await this.grader.grade(context as GradingContext, transcript.transcript_text);
+    const gradingContext = context as GradingContext;
+    let pronunciationScores: Record<string, number> | undefined;
+    const needsPronunciation =
+      gradingContext.criteria?.some(
+        (criterion) => criterion.scoring_method === 'azure_accuracy' || criterion.scoring_method === 'azure_fluency',
+      ) ?? false;
+
+    if (needsPronunciation && answer.audio_storage_path) {
+      try {
+        const { data: audio } = await db.storage.from(AUDIO_BUCKET).download(answer.audio_storage_path);
+        const referenceText = gradingContext.reference_answer || gradingContext.question;
+        if (audio && referenceText) {
+          const pron = await this.asr.assessPronunciation(
+            audio,
+            answer.audio_storage_path.split('/').pop() ?? 'answer.webm',
+            referenceText,
+            transcript.segments,
+          );
+          if (pron.scores && Object.keys(pron.scores).length > 0) {
+            pronunciationScores = pron.scores;
+          }
+        }
+      } catch (err) {
+        this.logger.warn(`Bỏ qua chấm phát âm Azure cho ${submissionId}: ${err instanceof Error ? err.message : 'unknown'}`);
+      }
+    }
+
+    const result = await this.grader.grade(gradingContext, transcript.transcript_text, {
+      pronunciationScores,
+      transcriptConfidence: transcript.confidence_score,
+      editRatio: transcript.edit_ratio,
+    });
 
     const { error: saveError } = await db.rpc('save_ai_evaluation', {
       p_student_id: studentId,
@@ -152,6 +235,7 @@ export class GradingWorker implements OnApplicationBootstrap {
       p_criteria: result.criteria,
       p_is_transcript_edited: transcript.is_edited,
       p_needs_teacher_review: result.needs_teacher_review,
+      p_analysis_details: result.analysis ?? null,
     });
     if (saveError) {
       this.logger.error(`Không lưu được kết quả AI ${submissionId} (code ${saveError.code ?? 'unknown'})`);

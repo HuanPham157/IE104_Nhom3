@@ -78,10 +78,13 @@ export default function StudentSidebar({
             Việc cá nhân
           </Link>
 
-          <button type="button" disabled title="Chức năng đang tạm hoãn" className={`${itemClass} cursor-not-allowed opacity-50`}>
+          <Link
+            href="/student/classes"
+            className={`${itemClass} ${currentPage === 'recorder' ? activeClass : ''}`}
+          >
             <SidebarIcon name="mic" />
-            Phòng thi AI (tạm hoãn)
-          </button>
+            Làm bài ghi âm
+          </Link>
 
           <Link
             href="/student/history"

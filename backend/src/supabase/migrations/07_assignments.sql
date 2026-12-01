@@ -74,7 +74,7 @@ begin
       raise exception 'Invalid question data';
     end if;
     insert into public.questions (
-      assignment_id, content, reference_answer, position, max_score, time_limit_seconds
+      assignment_id, content, reference_answer, position, max_score, time_limit_seconds, grading_mode
     )
     values (
       v_assignment_id,
@@ -82,7 +82,8 @@ begin
       coalesce(v_question->>'reference_answer', ''),
       coalesce((v_question->>'position')::integer, v_position),
       coalesce((v_question->>'max_score')::numeric, 10),
-      coalesce((v_question->>'time_limit_seconds')::integer, 120)
+      coalesce((v_question->>'time_limit_seconds')::integer, 120),
+      coalesce(nullif(btrim(v_question->>'grading_mode'), ''), 'qa')
     )
     returning id into v_question_id;
 
@@ -105,13 +106,14 @@ begin
         raise exception 'Invalid rubric criterion';
       end if;
       insert into public.rubric_criteria (
-        question_id, criterion_text, max_points, position
+        question_id, criterion_text, max_points, position, scoring_method
       )
       values (
         v_question_id,
         btrim(v_criterion->>'criterion_text'),
         (v_criterion->>'max_points')::numeric,
-        coalesce((v_criterion->>'position')::integer, v_criterion_position)
+        coalesce((v_criterion->>'position')::integer, v_criterion_position),
+        coalesce(nullif(btrim(v_criterion->>'scoring_method'), ''), 'semantic')
       );
     end loop;
   end loop;
@@ -205,7 +207,7 @@ begin
     end if;
 
     insert into public.questions (
-      assignment_id, content, reference_answer, position, max_score, time_limit_seconds
+      assignment_id, content, reference_answer, position, max_score, time_limit_seconds, grading_mode
     )
     values (
       p_assignment_id,
@@ -213,7 +215,8 @@ begin
       coalesce(v_question->>'reference_answer', ''),
       coalesce((v_question->>'position')::integer, v_position),
       coalesce((v_question->>'max_score')::numeric, 10),
-      coalesce((v_question->>'time_limit_seconds')::integer, 120)
+      coalesce((v_question->>'time_limit_seconds')::integer, 120),
+      coalesce(nullif(btrim(v_question->>'grading_mode'), ''), 'qa')
     )
     returning id into v_question_id;
 
@@ -234,12 +237,13 @@ begin
         or char_length(v_criterion->>'criterion_text') > 500 then
         raise exception 'Invalid rubric criterion';
       end if;
-      insert into public.rubric_criteria (question_id, criterion_text, max_points, position)
+      insert into public.rubric_criteria (question_id, criterion_text, max_points, position, scoring_method)
       values (
         v_question_id,
         btrim(v_criterion->>'criterion_text'),
         (v_criterion->>'max_points')::numeric,
-        coalesce((v_criterion->>'position')::integer, v_criterion_position)
+        coalesce((v_criterion->>'position')::integer, v_criterion_position),
+        coalesce(nullif(btrim(v_criterion->>'scoring_method'), ''), 'semantic')
       );
     end loop;
   end loop;

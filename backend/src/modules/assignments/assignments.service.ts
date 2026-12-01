@@ -14,6 +14,10 @@ const rubricSchema = z
     criterion_text: z.string().trim().min(1).max(500),
     max_points: z.number().positive().max(999.99),
     position: z.number().int().positive().optional(),
+    scoring_method: z
+      .enum(['semantic', 'wer_accuracy', 'completion_rate', 'azure_accuracy', 'azure_fluency', 'manual'])
+      .optional()
+      .default('semantic'),
   })
   .strict();
 const assignmentContentSchema = z
@@ -29,6 +33,7 @@ const assignmentContentSchema = z
     questions: z.array(z.object({
       content: z.string().trim().min(1).max(10000),
       reference_answer: z.string().trim().max(10000).optional().default(''),
+      grading_mode: z.enum(['qa', 'reading']).optional().default('qa'),
       position: z.number().int().positive().optional(),
       max_score: z.number().positive().max(999.99).optional().default(10),
       time_limit_seconds: z.number().int().positive().max(7200).optional().default(120),
@@ -169,7 +174,7 @@ export class AssignmentsService {
     if (!assignment) return apiJson({ error: 'Không tìm thấy bài tập' }, 404);
 
     const questionFields =
-      'id,assignment_id,content,position,max_score,time_limit_seconds';
+      'id,assignment_id,content,grading_mode,position,max_score,time_limit_seconds';
     const { data: questions, error: questionError } =
       auth.role === 'student'
         ? await auth.db
@@ -199,11 +204,12 @@ export class AssignmentsService {
       criterion_text: string;
       max_points: number;
       position: number;
+      scoring_method?: string;
     }> = [];
     if (auth.role !== 'student') {
       const { data, error } = await auth.db
         .from('lecturer_rubric_criteria')
-        .select('id,question_id,criterion_text,max_points,position')
+        .select('id,question_id,criterion_text,max_points,position,scoring_method')
         .in('question_id', questionIds)
         .order('position');
 

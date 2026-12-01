@@ -82,11 +82,11 @@ export default function ExamRoom({ examId = 'CS102-MID-2024-03' }: { examId?: st
           </div>
         </div>
 
-        {/* THÔNG SỐ GIÁM SÁT PROCTORING */}
+        {/* TRẠNG THÁI GHI ÂM */}
         <div className="flex items-center gap-3 text-[11px]">
           <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[10px]">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            AI PROCTORING: ĐANG GIÁM SÁT TRỰC TIẾP
+            GHI ÂM &amp; CHẤM ĐIỂM AI: SẴN SÀNG
           </span>
 
           <span className="hidden sm:inline-flex text-gray-600">
@@ -421,9 +421,9 @@ export default function ExamRoom({ examId = 'CS102-MID-2024-03' }: { examId?: st
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[9px] text-gray-500 pt-1">
-                  <span>👤 Khuôn mặt: <strong className="text-emerald-600">99.6% chính diện</strong></span>
-                  <span>🍃 Môi trường: <strong className="text-emerald-600">Yên tĩnh tuyệt đối</strong></span>
-                  <span>🎙️ Voiceprint: <strong className="text-indigo-600">Match 99.4%</strong></span>
+                  <span>🎙️ Ghi âm: <strong className="text-emerald-600">Tín hiệu ổn định</strong></span>
+                  <span>🍃 Môi trường: <strong className="text-emerald-600">Yên tĩnh</strong></span>
+                  <span>📝 Chấm điểm: <strong className="text-indigo-600">Whisper + Rubric AI</strong></span>
                 </div>
               </div>
 

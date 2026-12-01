@@ -8,6 +8,7 @@ from app.assessment.answer_analysis import answer_flags
 from app.assessment.config import GraderConfig, load_config
 from app.assessment.embeddings import Embedder, get_embedder
 from app.assessment.feedback import criterion_explanation, summary
+from app.assessment.reading_alignment import READING_METHODS, grade_reading_answer
 from app.assessment.rubric_scoring import CriterionResult, score_criteria
 from app.assessment.schemas import CriterionGrade, GradeRequest, GradeResult
 
@@ -31,6 +32,9 @@ def _is_ambiguous(result: CriterionResult, config: GraderConfig) -> bool:
 
 
 def grade(request: GradeRequest, config: Optional[GraderConfig] = None, embedder: Optional[Embedder] = None) -> GradeResult:
+    if request.grading_mode == "reading" or any(c.scoring_method in READING_METHODS for c in request.criteria):
+        return grade_reading_answer(request)
+
     config = config or load_config()
     flags = answer_flags(request)
     if not _has_targets(request):

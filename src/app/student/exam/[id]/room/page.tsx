@@ -1,17 +1,15 @@
-import DeferredFeatureNotice from '@/components/DeferredFeatureNotice';
+import StudentExamRoomReal from '@/components/StudentExamRoomReal';
 
 export const metadata = {
-  title: 'Phòng thi Vấn đáp Trực tiếp - AIOralCheck',
-  description: 'Phòng thi ghi âm và nhận diện giọng nói khảo thí AI thời gian thực.',
+  title: 'Phòng Ghi Âm & Nộp Bài - AIOralCheck',
+  description: 'Ghi âm câu trả lời trực tiếp, xem transcript và nộp bài chấm AI.',
 };
 
-export default function ExamRoomPage() {
-  return (
-    <DeferredFeatureNotice
-      title="Phòng thi vấn đáp"
-      description="Phòng ghi âm, giám sát và nhận diện giọng nói chưa được tích hợp."
-      backHref="/student/classes"
-      backLabel="Quay lại lớp học"
-    />
-  );
+export default async function ExamRoomPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  return <StudentExamRoomReal assignmentId={id} />;
 }

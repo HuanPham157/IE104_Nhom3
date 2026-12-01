@@ -84,7 +84,7 @@ export class GradingService {
         .select('id,assignment_id,student_id,status,started_at,submitted_at,graded_at,total_score')
         .eq('id', answer.assignment_submission_id).maybeSingle(),
       db.from('lecturer_questions')
-        .select('id,assignment_id,content,reference_answer,position,max_score,time_limit_seconds')
+        .select('id,assignment_id,content,reference_answer,grading_mode,position,max_score,time_limit_seconds')
         .eq('id', answer.question_id).maybeSingle(),
       db.from('users').select('id,full_name').eq('id', answer.student_id).maybeSingle(),
     ]);
@@ -99,16 +99,16 @@ export class GradingService {
 
     const [assignmentResult, rubricResult, signedResult, reviewResult, transcriptResult, evaluationResult] = await Promise.all([
       db.from('assignments').select('id,title,class_id,results_published_at').eq('id', attempt.assignment_id).maybeSingle(),
-      db.from('lecturer_rubric_criteria').select('id,criterion_text,max_points,position').eq('question_id', question.id).order('position'),
+      db.from('lecturer_rubric_criteria').select('id,criterion_text,max_points,position,scoring_method').eq('question_id', question.id).order('position'),
       db.storage.from(AUDIO_BUCKET).createSignedUrl(answer.audio_storage_path, 1800),
       db.from('grade_reviews')
         .select('id,final_score,reviewer_feedback,score_modified,reviewed_at,updated_at')
         .eq('submission_id', submissionId).maybeSingle(),
       db.from('transcriptions')
-        .select('id,transcript_text,engine_name,language_code,is_edited,created_at')
+        .select('id,transcript_text,engine_name,language_code,segments,is_edited,created_at')
         .eq('submission_id', submissionId).order('created_at', { ascending: false }).limit(1),
       db.from('evaluations')
-        .select('id,transcription_id,model_name,suggested_score,feedback_summary,needs_teacher_review,created_at')
+        .select('id,transcription_id,model_name,suggested_score,feedback_summary,needs_teacher_review,analysis_details,created_at')
         .eq('submission_id', submissionId).order('created_at', { ascending: false }).limit(1),
     ]);
     assertNoErrors('Không thể tải thông tin chấm bài', [

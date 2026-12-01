@@ -138,8 +138,8 @@ export default function StudentRecorder() {
               <span className="rounded-full border border-indigo-300 bg-indigo-50 px-3 py-1 text-[9px] font-bold text-indigo-800">CS102: CẤU TRÚC DỮ LIỆU &amp; GIẢI THUẬT</span>
             </div>
             <p className="mt-3 text-[11px] text-gray-500">Mã ca thi: CS102-MID-2024-03</p>
-            <h1 className="mt-2 text-[23px] font-semibold leading-tight sm:text-[28px]">Kiểm tra Thiết bị &amp; Xác thực Quy chế Phòng thi (AI Proctoring Check)</h1>
-            <p className="mt-2 text-[13px] leading-relaxed text-gray-600">Yêu cầu bắt buộc hiệu chuẩn Microphone Âm học và Webcam Giám thị AI trước khi mở niêm phong đề thi. Thí sinh cần giữ tầm nhìn trực diện và môi trường không tạp âm.</p>
+            <h1 className="mt-2 text-[23px] font-semibold leading-tight sm:text-[28px]">Kiểm tra Thiết bị &amp; Micro Phòng thi</h1>
+            <p className="mt-2 text-[13px] leading-relaxed text-gray-600">Kiểm tra Microphone và mức tín hiệu âm thanh trước khi bắt đầu ghi âm câu trả lời. Thí sinh nên chọn môi trường yên tĩnh để nhận diện giọng nói chính xác.</p>
           </div>
           <div className="rounded-xl border border-gray-200 bg-[#f4f4f4] p-4">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">Thời gian hiệu chuẩn còn lại</p>
@@ -152,7 +152,7 @@ export default function StudentRecorder() {
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(330px,0.95fr)]">
         <section className="rounded-2xl border border-[#e1e1e1] bg-white p-4 shadow-sm sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-[14px] font-bold"><RecorderIcon name="camera" />Webcam AI Proctoring Feed</h2>
+            <h2 className="flex items-center gap-2 text-[14px] font-bold"><RecorderIcon name="camera" />Xem trước Thiết bị Cá nhân</h2>
             <span className={`rounded-full border px-3 py-1 text-[9px] font-bold ${mediaStream ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-gray-200 bg-gray-100 text-gray-600'}`}>{mediaStream ? '● ĐÃ KẾT NỐI' : 'CHƯA KẾT NỐI'}</span>
           </div>
           <p className="mt-3 text-[11px] text-gray-500">Thiết bị camera phát hiện: {mediaStream ? 'Camera mặc định' : 'Chưa kiểm tra'}</p>
@@ -174,7 +174,7 @@ export default function StudentRecorder() {
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             <div className="rounded-lg border border-gray-200 bg-[#f5f5f5] p-3 text-center"><p className="text-[10px] text-gray-500">Độ phân giải</p><b className="mt-1 block text-[10px]">{mediaStream ? 'Camera đã kết nối' : 'Chưa kiểm tra'}</b></div>
             <div className="rounded-lg border border-gray-200 bg-[#f5f5f5] p-3 text-center"><p className="text-[10px] text-gray-500">Ánh sáng &amp; Góc quay</p><b className={`mt-1 block text-[10px] ${mediaStream ? 'text-emerald-700' : 'text-gray-500'}`}>{mediaStream ? 'Đã bật camera' : 'Chờ kiểm tra'}</b></div>
-            <div className="rounded-lg border border-gray-200 bg-[#f5f5f5] p-3 text-center"><p className="text-[10px] text-gray-500">Xác thực khuôn mặt</p><b className="mt-1 block text-[10px] text-gray-600">Chưa tích hợp</b></div>
+            <div className="rounded-lg border border-gray-200 bg-[#f5f5f5] p-3 text-center"><p className="text-[10px] text-gray-500">Micro ghi âm</p><b className={`mt-1 block text-[10px] ${mediaStream ? 'text-emerald-700' : 'text-gray-600'}`}>{mediaStream ? 'Sẵn sàng' : 'Chưa kết nối'}</b></div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={() => void checkDevices()} className="rounded-full bg-[#111] px-4 py-2.5 text-[10px] font-semibold text-white hover:bg-gray-800">{mediaStream ? 'Kiểm tra lại thiết bị' : 'Kết nối webcam & microphone'}</button>
@@ -210,13 +210,13 @@ export default function StudentRecorder() {
           <div className="flex gap-5 text-[10px]"><span><span className="block text-gray-500">Thời gian làm bài</span><b>15 phút tổng</b></span><span><span className="block text-gray-500">Thời gian mỗi câu</span><b>120 giây / câu</b></span><span><span className="block text-gray-500">Cấu trúc đề</span><b>03 câu</b></span></div>
         </div>
         <div className="mt-4 grid gap-3 md:grid-cols-3">
-          <article className="rounded-xl border border-gray-200 bg-[#f5f5f5] p-4"><h3 className="flex items-center gap-2 text-[11px] font-bold text-indigo-700"><RecorderIcon name="camera" />Giám sát Cử động mắt &amp; Khuôn mặt</h3><p className="mt-2 text-[11px] leading-relaxed text-gray-600">Không rời mắt khỏi màn hình quá 10 giây hoặc chuyển tab trình duyệt. Tính năng giám sát chưa được tích hợp trong bản xem trước.</p></article>
-          <article className="rounded-xl border border-gray-200 bg-[#f5f5f5] p-4"><h3 className="flex items-center gap-2 text-[11px] font-bold text-emerald-700"><RecorderIcon name="mic" />Phát hiện Tạp âm &amp; Người thứ ba</h3><p className="mt-2 text-[11px] leading-relaxed text-gray-600">Phân tách giọng nói sinh viên với giọng nói ngoại cảnh (Diarization). Tính năng phân tích chưa được tích hợp.</p></article>
-          <article className="rounded-xl border border-gray-200 bg-[#f5f5f5] p-4"><h3 className="flex items-center gap-2 text-[11px] font-bold"><RecorderIcon name="lock" />Mã hóa Bản ghi Khảo thí FLAC</h3><p className="mt-2 text-[11px] leading-relaxed text-gray-600">Bản xem trước không ghi hoặc lưu âm thanh và video. Bản ghi thi cần được tích hợp riêng trước khi sử dụng chính thức.</p></article>
+          <article className="rounded-xl border border-gray-200 bg-[#f5f5f5] p-4"><h3 className="flex items-center gap-2 text-[11px] font-bold text-indigo-700"><RecorderIcon name="mic" />Nhận diện Giọng nói Whisper</h3><p className="mt-2 text-[11px] leading-relaxed text-gray-600">Âm thanh câu trả lời được chuyển sang văn bản tiếng Việt kèm timestamp và đối chiếu đáp án/barem của giảng viên.</p></article>
+          <article className="rounded-xl border border-gray-200 bg-[#f5f5f5] p-4"><h3 className="flex items-center gap-2 text-[11px] font-bold text-emerald-700"><RecorderIcon name="shield" />Phòng thu Yên tĩnh &amp; Rõ ràng</h3><p className="mt-2 text-[11px] leading-relaxed text-gray-600">Hạn chế tạp âm nền giúp Faster-Whisper tách từ và thanh điệu tiếng Việt chính xác hơn.</p></article>
+          <article className="rounded-xl border border-gray-200 bg-[#f5f5f5] p-4"><h3 className="flex items-center gap-2 text-[11px] font-bold"><RecorderIcon name="lock" />Lưu trữ Bản ghi Khảo thí</h3><p className="mt-2 text-[11px] leading-relaxed text-gray-600">Bản ghi âm nộp bài được lưu an toàn trên Supabase Storage để phục vụ AI chấm điểm và giảng viên duyệt kết quả.</p></article>
         </div>
         <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-gray-300 p-4">
           <input type="checkbox" checked={consent} onChange={(event) => { setConsent(event.target.checked); setExamNotice(''); }} className="mt-0.5 h-4 w-4 accent-black" />
-          <span className="text-[12px] leading-relaxed"><b>Xác nhận cam kết trung thực học thuật:</b> Tôi cho phép AIOralCheck ghi hình webcam liên tục và thu âm phổ âm thanh để AI phát hiện cử động mắt, tiếng ồn lạ và chống gian lận trong suốt ca thi. Tôi cam kết tự làm bài và không có sự trợ giúp của bên thứ ba.<span className="mt-1 block text-[10px] text-gray-500">Trong bản xem trước, lựa chọn này chỉ dùng để mở khóa bước xác nhận; không có dữ liệu hình ảnh hoặc âm thanh nào được ghi lại.</span></span>
+          <span className="text-[12px] leading-relaxed"><b>Xác nhận cam kết trung thực học thuật:</b> Tôi cho phép AIOralCheck thu âm câu trả lời để chuyển giọng nói thành văn bản và chấm điểm theo rubric của giảng viên. Tôi cam kết tự làm bài và không có sự trợ giúp của bên thứ ba.</span>
         </label>
       </section>
 

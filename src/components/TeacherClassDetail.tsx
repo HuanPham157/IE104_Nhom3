@@ -476,22 +476,32 @@ export default function TeacherClassDetail({
                       {assignment.status === 'published' ? 'Đã công bố' : assignment.status === 'draft' ? 'Bản nháp' : assignment.status}
                     </span>
                   </div>
-                  {assignment.status === 'draft' && (
-                    <Link
-                      href={`/teacher/assignments/create?classId=${classRecord?.id ?? ''}&assignmentId=${assignment.id}`}
-                      className="mt-4 inline-flex rounded-full border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {assignment.status === 'draft' && (
+                      <Link
+                        href={`/teacher/assignments/create?classId=${classRecord?.id ?? ''}&assignmentId=${assignment.id}`}
+                        className="inline-flex rounded-full border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                      >
+                        Tiếp tục soạn bản nháp
+                      </Link>
+                    )}
+                    {assignment.status !== 'draft' && (
+                      <Link
+                        href={`/teacher/evaluations/${assignment.id}`}
+                        className="inline-flex rounded-full bg-black px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-gray-800"
+                      >
+                        Chấm bài &amp; Duyệt điểm
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void deleteAssignment(assignment)}
+                      disabled={deletingAssignmentId === assignment.id}
+                      className="inline-flex rounded-full border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                     >
-                      Tiếp tục soạn bản nháp
-                    </Link>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void deleteAssignment(assignment)}
-                    disabled={deletingAssignmentId === assignment.id}
-                    className="mt-4 inline-flex rounded-full border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
-                  >
-                    {deletingAssignmentId === assignment.id ? 'Đang xử lý...' : 'Xóa bài tập'}
-                  </button>
+                      {deletingAssignmentId === assignment.id ? 'Đang xử lý...' : 'Xóa bài tập'}
+                    </button>
+                  </div>
                 </article>
               ))}
             </div>
@@ -502,8 +512,8 @@ export default function TeacherClassDetail({
         {activeTab === 'spectrogram' && (
           <main className="mx-auto max-w-7xl px-6 py-6 sm:px-8">
             <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm text-center">
-              <h3 className="text-base font-bold text-gray-900">Phân tích âm thanh</h3>
-              <p className="mt-1 text-xs text-gray-500">Tính năng ghi âm và AI chưa được bật.</p>
+              <h3 className="text-base font-bold text-gray-900">Phân tích &amp; Chấm điểm lớp</h3>
+              <p className="mt-1 text-xs text-gray-500">Chọn từng bài tập ở tab Bài tập và bấm “Chấm bài &amp; Duyệt điểm” để nghe bản ghi âm và duyệt điểm AI.</p>
             </div>
           </main>
         )}

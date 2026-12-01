@@ -1,17 +1,15 @@
-import DeferredFeatureNotice from '@/components/DeferredFeatureNotice';
+import StudentDeviceCheck from '@/components/StudentDeviceCheck';
 
 export const metadata = {
-  title: 'Kiểm tra thiết bị & Quy chế thi - AIOralCheck',
-  description: 'Hiệu chuẩn âm học và webcam trước khi làm bài thi vấn đáp.',
+  title: 'Kiểm tra Micro & Chuẩn bị làm bài - AIOralCheck',
+  description: 'Kiểm tra thiết bị ghi âm trước khi bắt đầu làm bài.',
 };
 
-export default function StudentExamPage() {
-  return (
-    <DeferredFeatureNotice
-      title="Kiểm tra thiết bị và quy chế"
-      description="Kiểm tra camera, microphone và quy trình thi chưa được bật trong giai đoạn này."
-      backHref="/student/classes"
-      backLabel="Quay lại lớp học"
-    />
-  );
+export default async function StudentExamPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  return <StudentDeviceCheck assignmentId={id} />;
 }

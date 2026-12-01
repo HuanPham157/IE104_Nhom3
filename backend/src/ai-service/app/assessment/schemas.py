@@ -1,10 +1,19 @@
-"""Hợp đồng /api/grade. Trường cũ giữ nguyên tên và kiểu; trường mới đều tùy chọn để client cũ chạy tiếp."""
+"""Hợp đồng /api/grade và /api/grade-reading. Trường cũ giữ nguyên tên/kiểu để tương thích ngược."""
 
 from __future__ import annotations
 
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
+
+ScoringMethod = Literal[
+    "semantic",
+    "wer_accuracy",
+    "completion_rate",
+    "azure_accuracy",
+    "azure_fluency",
+    "manual",
+]
 
 
 class RubricCriterion(BaseModel):
@@ -15,6 +24,7 @@ class RubricCriterion(BaseModel):
     max_points: float
     # Ý cần có do giảng viên ghi sau "=>" trong barem (migration 008). Rỗng = engine tự lấy từ đáp án.
     expected_content: str = ""
+    scoring_method: ScoringMethod = "semantic"
 
 
 class GradeRequest(BaseModel):
@@ -25,13 +35,13 @@ class GradeRequest(BaseModel):
     max_score: float
     transcript: str
     criteria: list[RubricCriterion]
-    # Barem chung của giảng viên. Engine local không hiểu ghi chú tự do; chỉ giữ để tương thích.
     grading_notes: str = ""
     transcript_confidence: Optional[float] = Field(default=None, ge=0, le=1)
-    # Mức sinh viên sửa transcript so với bản nhận dạng gốc (0 = không sửa, 1 = viết lại hoàn toàn).
     edit_ratio: Optional[float] = Field(default=None, ge=0, le=1)
-    # Cho phép nhận xét nêu nội dung đáp án/tiêu chí (khi giảng viên bật xem đáp án).
     reveal_reference: bool = False
+    grading_mode: Literal["qa", "reading"] = "qa"
+    tokenizer_mode: Literal["syllable", "word"] = "syllable"
+    pronunciation_scores: Optional[dict[str, float]] = None
 
 
 class CriterionGrade(BaseModel):
@@ -52,5 +62,4 @@ class GradeResult(BaseModel):
     feedback_summary: str
     needs_teacher_review: bool
     engine: str = ""
-    # Chi tiết cho giảng viên và hiệu chỉnh: từng ý, mức khớp, cờ cảnh báo. Chứa nội dung đáp án — không trả cho sinh viên.
     analysis: dict[str, Any] = Field(default_factory=dict)

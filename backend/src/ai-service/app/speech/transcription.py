@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 import math
 import os
 import tempfile
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import HTTPException, UploadFile
 from faster_whisper import WhisperModel
@@ -37,6 +37,8 @@ class TranscriptionResult:
     # 0..1: trung bình theo thời lượng của exp(avg_logprob) các đoạn được giữ; None khi không có lời nói.
     confidence: Optional[float]
     dropped_segments: int
+    segments: list[dict[str, Any]] = field(default_factory=list)
+    words: list[dict[str, Any]] = field(default_factory=list)
 
 
 @lru_cache(maxsize=1)
@@ -63,11 +65,7 @@ def _should_drop(segment) -> bool:
 
 
 def transcribe_upload(audio: UploadFile, language: str = "vi", prompt: str = "") -> TranscriptionResult:
-    """Validate an uploaded audio file and return its transcript.
-
-    `prompt` (thường là nội dung câu hỏi) được truyền làm initial_prompt để model
-    nhận đúng ngôn ngữ và thuật ngữ, giảm transcript vô nghĩa với câu trả lời ngắn.
-    """
+    """Validate an uploaded audio file and return its transcript with ordered timestamps."""
     extension = Path(audio.filename or "audio").suffix.lower()
     if extension not in ALLOWED_AUDIO_EXTENSIONS:
         raise HTTPException(status_code=415, detail="Định dạng âm thanh chưa được hỗ trợ.")
@@ -90,10 +88,9 @@ def transcribe_upload(audio: UploadFile, language: str = "vi", prompt: str = "")
             language=language,
             initial_prompt=prompt.strip()[:500] or None,
             beam_size=5,
-            # Cắt khoảng lặng trước khi nhận dạng — nguyên nhân chính khiến model tự bịa câu.
+            word_timestamps=True,
             vad_filter=True,
             vad_parameters={"min_silence_duration_ms": 500},
-            # Không để lỗi của đoạn trước kéo theo đoạn sau (vòng lặp lặp chữ).
             condition_on_previous_text=False,
             temperature=[0.0, 0.2, 0.4, 0.6],
             no_speech_threshold=NO_SPEECH_THRESHOLD,
@@ -102,22 +99,38 @@ def transcribe_upload(audio: UploadFile, language: str = "vi", prompt: str = "")
         )
 
         kept_texts: list[str] = []
+        kept_segments: list[dict[str, Any]] = []
+        kept_words: list[dict[str, Any]] = []
         weighted_confidence = 0.0
         total_weight = 0.0
         dropped = 0
-        # segments là generator: việc giải mã diễn ra khi duyệt, nên phải duyệt trước khi xóa file tạm.
+
         for segment in segments:
             text = segment.text.strip()
             if _should_drop(segment) or (kept_texts and text == kept_texts[-1]):
                 dropped += 1
                 continue
             kept_texts.append(text)
+            kept_segments.append({
+                "start_seconds": round(float(segment.start), 3),
+                "end_seconds": round(float(segment.end), 3),
+                "text": text,
+            })
+            for word in getattr(segment, "words", None) or []:
+                word_text = (word.word or "").strip()
+                if word_text:
+                    kept_words.append({
+                        "text": word_text,
+                        "start_seconds": round(float(word.start), 3),
+                        "end_seconds": round(float(word.end), 3),
+                        "probability": round(float(word.probability), 4),
+                    })
             weight = max(segment.end - segment.start, 0.01)
             weighted_confidence += weight * math.exp(segment.avg_logprob)
             total_weight += weight
 
         confidence = round(min(1.0, weighted_confidence / total_weight), 4) if total_weight else None
-        return TranscriptionResult(" ".join(kept_texts).strip(), confidence, dropped)
+        return TranscriptionResult(" ".join(kept_texts).strip(), confidence, dropped, kept_segments, kept_words)
     except HTTPException:
         raise
     except Exception as error:

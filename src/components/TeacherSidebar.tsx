@@ -64,9 +64,9 @@ export default function TeacherSidebar({ currentPage, signingOut, onSignOut, adm
           </Link>
           {!adminMode && (
             <>
-              <button type="button" disabled title="Chức năng đang tạm hoãn" className={`${navItemClass} ${inactiveClass} cursor-not-allowed opacity-50`}>
-                <SidebarIcon name="wave" />Đánh giá AI (tạm hoãn)
-              </button>
+              <Link href="/teacher/classes" aria-current={currentPage === 'evaluations' ? 'page' : undefined} className={`${navItemClass} ${currentPage === 'evaluations' ? activeClass : inactiveClass}`}>
+                <SidebarIcon name="wave" />Chấm &amp; Duyệt điểm AI
+              </Link>
               <Link href="/teacher/profile" aria-current={currentPage === 'profile' ? 'page' : undefined} className={`${navItemClass} ${currentPage === 'profile' ? activeClass : inactiveClass}`}>
                 <SidebarIcon name="profile" />Hồ sơ cán bộ &amp; Học vị
               </Link>

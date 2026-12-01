@@ -2,15 +2,18 @@ import { Injectable } from '@nestjs/common';
 import { gradingNotesForQuestion, parseGradingGuide } from '../../../shared/exam-text';
 import { AiServiceClient, AiServiceError } from './ai-service.client';
 
+export type ScoringMethod = 'semantic' | 'wer_accuracy' | 'completion_rate' | 'azure_accuracy' | 'azure_fluency' | 'manual';
+
 /** Ngữ cảnh chấm do RPC get_submission_grading_context trả về (chỉ service role đọc được). */
 export type GradingContext = {
   question_id: string;
   position: number | string;
+  grading_mode?: 'qa' | 'reading';
   question: string;
   reference_answer: string | null;
   max_score: number;
   grading_guide: string | null;
-  criteria: Array<{ id: string; text: string; max_points: number }>;
+  criteria: Array<{ id: string; text: string; max_points: number; scoring_method?: ScoringMethod }>;
 };
 
 export type AiCriterion = {
@@ -27,6 +30,7 @@ export type GradeResult = {
   criteria: AiCriterion[];
   needs_teacher_review: boolean;
   engine: string;
+  analysis?: Record<string, unknown> | null;
 };
 
 /**
@@ -41,23 +45,38 @@ function withExpectedContent(criteria: GradingContext['criteria'], guideText: st
   });
 }
 
+export type GradeOptions = {
+  pronunciationScores?: Record<string, number>;
+  transcriptConfidence?: number | null;
+  editRatio?: number | null;
+};
+
 /**
- * Chấm transcript theo rubric bằng engine chấm local trong ai-service (POST /api/grade).
+ * Chấm transcript theo rubric bằng engine chấm local trong ai-service (POST /api/grade hoặc /api/grade-reading).
  * Dự án không dùng API AI thương mại, nên đây là chỗ thay cho "llm.service" trong sơ đồ.
  */
 @Injectable()
 export class GraderService {
   constructor(private readonly ai: AiServiceClient) {}
 
-  async grade(context: GradingContext, transcript: string): Promise<GradeResult> {
+  async grade(
+    context: GradingContext,
+    transcript: string,
+    options: GradeOptions = {},
+  ): Promise<GradeResult> {
     const position = Number(context.position);
-    const result = await this.ai.post<Partial<GradeResult>>('/api/grade', {
+    const endpoint = context.grading_mode === 'reading' ? '/api/grade-reading' : '/api/grade';
+    const result = await this.ai.post<Partial<GradeResult>>(endpoint, {
       question: context.question,
-      reference_answer: context.reference_answer,
+      reference_answer: context.reference_answer ?? '',
       max_score: context.max_score,
       transcript,
+      grading_mode: context.grading_mode ?? 'qa',
       criteria: withExpectedContent(context.criteria, context.grading_guide, position),
       grading_notes: gradingNotesForQuestion(context.grading_guide, position),
+      transcript_confidence: options.transcriptConfidence ?? null,
+      edit_ratio: options.editRatio ?? null,
+      pronunciation_scores: options.pronunciationScores ?? null,
     }, 120_000);
 
     if (!Array.isArray(result.criteria) || typeof result.suggested_score !== 'number') {
@@ -69,6 +88,7 @@ export class GraderService {
       criteria: result.criteria,
       needs_teacher_review: result.needs_teacher_review ?? true,
       engine: result.engine || 'local-grader',
+      analysis: result.analysis ?? null,
     };
   }
 }

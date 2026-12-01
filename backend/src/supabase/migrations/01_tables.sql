@@ -108,6 +108,7 @@ create table if not exists public.questions (
   position integer not null check (position > 0),
   max_score numeric(5,2) not null default 10 check (max_score > 0),
   time_limit_seconds integer not null default 120 check (time_limit_seconds > 0),
+  grading_mode text not null default 'qa' check (grading_mode in ('qa', 'reading')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (assignment_id, position)
@@ -119,6 +120,8 @@ create table if not exists public.rubric_criteria (
   criterion_text text not null,
   max_points numeric(5,2) not null check (max_points > 0),
   position integer not null check (position > 0),
+  scoring_method text not null default 'semantic'
+    check (scoring_method in ('semantic', 'wer_accuracy', 'completion_rate', 'azure_accuracy', 'azure_fluency', 'manual')),
   created_at timestamptz not null default now(),
   unique (question_id, position)
 );
@@ -184,6 +187,7 @@ create table if not exists public.transcriptions (
   language_code varchar(10),
   confidence_score numeric(5,4)
     check (confidence_score is null or confidence_score between 0 and 1),
+  segments jsonb,
   is_edited boolean not null default false,
   edited_by uuid references public.users(id) on delete set null,
   created_at timestamptz not null default now(),
@@ -200,6 +204,7 @@ create table if not exists public.evaluations (
   model_name text not null,
   suggested_score numeric(5,2) not null check (suggested_score >= 0),
   feedback_summary text,
+  analysis_details jsonb,
   created_at timestamptz not null default now(),
   needs_teacher_review boolean not null default true
 );
@@ -343,7 +348,7 @@ to authenticated;
 
 -- Câu hỏi: client không đọc được reference_answer trực tiếp (giảng viên đọc qua view lecturer_questions).
 grant select (
-  id, assignment_id, content, position, max_score, time_limit_seconds,
+  id, assignment_id, content, grading_mode, position, max_score, time_limit_seconds,
   created_at, updated_at
 ) on public.questions to authenticated;
 

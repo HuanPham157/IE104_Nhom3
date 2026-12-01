@@ -79,10 +79,10 @@ export default function ExamCheck({ examId = 'CS102-MID-2024-03' }: { examId?: s
             </div>
             <p className="text-[10px] text-gray-400 font-mono">Mã ca thi: {examId}</p>
             <h1 className="text-xl md:text-2xl font-black text-[#111827] mt-1 tracking-tight">
-              Kiểm tra Thiết bị &amp; Xác thực Quy chế Phòng thi (AI Proctoring Check)
+              Kiểm tra Thiết bị &amp; Micro trước khi làm bài
             </h1>
             <p className="text-gray-500 mt-1 text-[11px] leading-relaxed">
-              Yêu cầu bắt buộc hiệu chuẩn Microphone Âm học và Webcam Giám thị AI trước khi mở niêm phong đề thi. Thí sinh cần giữ tầm nhìn trực diện và môi trường không tạp âm.
+              Kiểm tra Microphone và môi trường yên tĩnh trước khi bắt đầu ghi âm câu trả lời.
             </p>
           </div>
 
@@ -105,30 +105,28 @@ export default function ExamCheck({ examId = 'CS102-MID-2024-03' }: { examId?: s
 
         {/* 3. GRID 2 CỘT: WEBCAM + MICROPHONE */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* CỘT TRÁI: WEBCAM AI PROCTORING */}
+          {/* CỘT TRÁI: THIẾT BỊ HIỂN THỊ */}
           <section className="bg-white border border-[#e5e7eb] rounded-2xl p-5 shadow-sm space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#f3f4f6]">
               <div className="flex items-center gap-2">
                 <span className="text-sm">📹</span>
-                <span className="font-bold text-xs text-[#111827]">Webcam AI Proctoring Feed</span>
+                <span className="font-bold text-xs text-[#111827]">Kiểm tra Thiết bị Phòng thi</span>
               </div>
               <span className="px-2 py-0.5 rounded-full bg-[#ecfdf5] text-[#059669] border border-[#a7f3d0] text-[9px] font-bold flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#10b981] animate-ping" />
-                ACTIVE LIVE STREAM
+                SẴN SÀNG
               </span>
             </div>
 
             <div>
-              <label className="block text-[10px] text-gray-500 mb-1">Thiết bị camera phát hiện:</label>
+              <label className="block text-[10px] text-gray-500 mb-1">Thiết bị phát hiện:</label>
               <select className="w-full bg-[#f9fafb] border border-[#e5e7eb] rounded-lg px-3 py-2 text-xs font-medium outline-none">
-                <option>FaceTime HD Camera (Built-in 1080p)</option>
-                <option>Logitech C920 Pro HD Webcam</option>
+                <option>Camera / Thiết bị mặc định</option>
               </select>
             </div>
 
-            {/* KHUNG MÔ PHỎNG CAMERA AI BORDER */}
+            {/* KHUNG XEM TRƯỚC */}
             <div className="relative rounded-xl overflow-hidden bg-gradient-to-br from-gray-900 to-gray-800 h-52 flex items-center justify-center border border-gray-700 shadow-inner group">
-              {/* Ảnh hoặc video mô phỏng thí sinh */}
               <div className="w-full h-full relative flex items-center justify-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -137,35 +135,25 @@ export default function ExamCheck({ examId = 'CS102-MID-2024-03' }: { examId?: s
                   className="w-full h-full object-cover opacity-90"
                 />
 
-                {/* Khung xanh nhận diện AI khuôn mặt */}
-                <div className="absolute inset-x-12 inset-y-6 border-2 border-[#10b981] rounded-lg pointer-events-none flex flex-col justify-between p-2">
-                  <span className="text-[9px] text-[#10b981] font-mono bg-black/60 px-1.5 py-0.5 rounded self-start">
-                    AI GAZE: 0.02° (CENTER)
-                  </span>
-                  <span className="text-[10px] text-white font-bold bg-[#10b981] px-2 py-0.5 rounded self-center shadow">
-                    Lê Thị Bình - Đã khớp sinh trắc học
-                  </span>
-                </div>
-
                 <div className="absolute bottom-2.5 right-2.5 bg-black/70 text-white text-[10px] px-2 py-1 rounded flex items-center gap-1">
-                  <span>📷</span> Đang bật Camera
+                  <span>🎙️</span> Thiết bị sẵn sàng
                 </div>
               </div>
             </div>
 
-            {/* 3 THÔNG SỐ CHUẨN HÓA WEBCAM */}
+            {/* 3 THÔNG SỐ THIẾT BỊ */}
             <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
               <div className="bg-[#f9fafb] border border-[#e5e7eb] rounded-lg p-2">
                 <span className="block text-gray-400">Độ phân giải</span>
-                <span className="font-bold text-gray-800">1920 × 1080 @ 30fps</span>
+                <span className="font-bold text-gray-800">Chuẩn HD</span>
               </div>
               <div className="bg-[#f9fafb] border border-[#e5e7eb] rounded-lg p-2">
-                <span className="block text-gray-400">Ánh sáng &amp; Góc quay</span>
-                <span className="font-bold text-[#059669]">Đạt chuẩn</span>
+                <span className="block text-gray-400">Tín hiệu Audio</span>
+                <span className="font-bold text-[#059669]">Ổn định</span>
               </div>
               <div className="bg-[#f9fafb] border border-[#e5e7eb] rounded-lg p-2">
-                <span className="block text-gray-400">Xác thực khuôn mặt</span>
-                <span className="font-bold text-[#059669]">Đã khớp sinh trắc</span>
+                <span className="block text-gray-400">Nhận diện AI</span>
+                <span className="font-bold text-[#059669]">Whisper + Rubric</span>
               </div>
             </div>
           </section>
@@ -279,28 +267,28 @@ export default function ExamCheck({ examId = 'CS102-MID-2024-03' }: { examId?: s
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px]">
             <div className="p-3 rounded-xl bg-[#f9fafb] border border-[#e5e7eb] space-y-1">
               <span className="font-bold text-gray-800 flex items-center gap-1.5">
-                <span>👁️</span> Giám sát Cử động mắt &amp; Khuôn mặt
+                <span>🎙️</span> Ghi âm &amp; Chuyển văn bản Whisper
               </span>
               <p className="text-gray-500 text-[10px] leading-relaxed">
-                Không rời mắt khỏi màn hình quá 10 giây hoặc chuyển tab trình duyệt. AI tự động ghi nhận vi phạm.
+                Câu trả lời được ghi âm trực tiếp qua trình duyệt và bóc băng tự động kèm timestamp.
               </p>
             </div>
 
             <div className="p-3 rounded-xl bg-[#f9fafb] border border-[#e5e7eb] space-y-1">
               <span className="font-bold text-gray-800 flex items-center gap-1.5">
-                <span>🔊</span> Phát hiện Tạp âm &amp; Người thứ ba
+                <span>🔊</span> Môi trường Yên tĩnh
               </span>
               <p className="text-gray-500 text-[10px] leading-relaxed">
-                Phân tách giọng nói sinh viên với giọng nói ngoại cảnh (Diarization). Phòng thi cần yên tĩnh tuyệt đối.
+                Phòng thi yên tĩnh giúp nhận diện giọng đọc và thanh điệu tiếng Việt chính xác hơn.
               </p>
             </div>
 
             <div className="p-3 rounded-xl bg-[#f9fafb] border border-[#e5e7eb] space-y-1">
               <span className="font-bold text-gray-800 flex items-center gap-1.5">
-                <span>🔒</span> Mã hóa Bản ghi Khảo thí FLAC
+                <span>🔒</span> Lưu trữ &amp; Đối chiếu Rubric
               </span>
               <p className="text-gray-500 text-[10px] leading-relaxed">
-                Âm thanh câu trả lời được ký số SHA-256 ngay khi nộp bài để phục vụ phúc khảo và chấm điểm AI độc lập.
+                Âm thanh và transcript được lưu an toàn để AI chấm đề xuất và giảng viên duyệt điểm chính thức.
               </p>
             </div>
           </div>
@@ -314,7 +302,7 @@ export default function ExamCheck({ examId = 'CS102-MID-2024-03' }: { examId?: s
               className="mt-0.5 w-4 h-4 rounded text-black focus:ring-black cursor-pointer"
             />
             <span className="text-[11px] text-gray-700 leading-relaxed">
-              <strong>Xác nhận cam kết trung thực học thuật:</strong> Tôi cho phép AIOralCheck ghi hình webcam liên tục và thu âm phổ âm thanh để AI phát hiện cử động mắt, tiếng ồn lạ và chống gian lận trong suốt ca thi. Tôi cam kết tự làm bài và không có sự trợ giúp của bên thứ ba.
+              <strong>Xác nhận cam kết trung thực học thuật:</strong> Tôi cho phép AIOralCheck thu âm câu trả lời để chuyển văn bản và chấm điểm theo rubric của giảng viên. Tôi cam kết tự làm bài và không có sự trợ giúp của bên thứ ba.
             </span>
           </label>
         </section>

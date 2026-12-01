@@ -10,7 +10,9 @@ export async function oralcheckFetch<T>(
 
   const headers = new Headers(options.headers);
   headers.set('Authorization', 'Bearer ' + session.access_token);
-  if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
 
   const response = await fetch(path, { ...options, headers });
   const result = await response.json().catch(() => null) as T & { error?: string } | null;
